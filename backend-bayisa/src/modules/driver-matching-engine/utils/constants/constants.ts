@@ -1,0 +1,48 @@
+export const MATCHING_EVENTS = {
+  MATCHING_STARTED: "matching:started",
+  MATCHING_FAILED: "matching:failed",
+  DRIVER_ASSIGNED: "driver:assigned",
+  OFFER_NEW: "offer:new",
+  OFFER_EXPIRED: "offer:expired",
+  OFFER_WITHDRAWN: "offer:withdrawn",
+  GPS_UPDATE: "gps:update",
+  DRIVER_LOCATION: "driver:location",
+  TRIP_ACTIVATED: "trip:activated",
+  SCHEDULED_REMINDER: "scheduled:reminder",
+  EMERGENCY_NOTIFY: "emergency:notify",
+  MATCHING_ATTEMPT: "matching:attempt",
+  MATCHING_WAIT: "matching:wait",
+  DRIVER_STATUS: "driver:status",
+  MATCH_BROADCAST: "match:broadcast",
+} as const;
+
+export const MATCHING_QUEUE_NAMES = {
+  MATCHING_ATTEMPT: "matching.attempt",
+  MATCHING_WAIT_RESPONSE: "matching.wait-response",
+  OFFER_EXPIRE: "offers.expire",
+  CANDIDATE_CLEANUP: "offers.candidate.cleanup",
+  INSURANCE_EXPIRY_CHECK: "matching.insurance-expiry-check",
+  SCHEDULED_MATCH: "matching.scheduled",
+  SCHEDULED_REMINDER: "matching.scheduled.reminder",
+  SCHEDULE_OVERDUE_CHECK: "matching.schedule-overdue-check",
+  SURGE_DETECTION: "matching.surge.detect",
+  REFUND_RECONCILIATION: "matching.refund-reconciliation",
+  CANCELLED_RECENT_CLEAR: "matching.cancelled.recent.clear",
+  NOTIFICATION_SEND: "notifications.send",
+  GPS_PROCESS: "gps.process",
+  ANALYTICS: "analytics.process",
+  MATCHING_ATTEMPT_DLQ: "matching.attempt.dlq",
+  NOTIFICATION_DLQ: "notifications.dlq",
+} as const;
+
+export const REDIS_KEYS = {
+  LOCATION_PREFIX: "location:driver:",
+  NOTIFIED_PREFIX: "notified:",
+  LOCK_PREFIX: "lock:",
+  DRIVER_ONLINE: "driver:online",
+  DRIVER_COOLDOWN: "cooldown:",
+  HOURLY_JOBS: "hourly:",
+  GEO_INDEX: "drivers:geo",
+  MATCH_IN_FLIGHT: "match:inflight:",
+  SEARCH_EXPANDING_PREFIX: "search_expanding:",
+} as const;
