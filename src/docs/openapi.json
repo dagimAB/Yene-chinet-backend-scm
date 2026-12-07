@@ -1,0 +1,5227 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Yene-Chinet Freight & Logistics API",
+    "version": "1.0.0",
+    "description": "\n# Yene-Chinet API Documentation\n\nWelcome to the **Yene-Chinet API Reference**. Yene-Chinet is an on-demand freight logistics and matching platform designed for Ethiopia and East Africa, connecting shippers/customers with cargo drivers and fleet owners.\n\n## Key Capabilities\n- **Authentication & RBAC**: Phone OTP & Google OAuth authentication, JWT access/refresh token management, and role-based permissions (`customer`, `driver`, `fleet_owner`, `admin`, `company`).\n- **Freight & Shipment Booking**: Instant pricing estimation, cargo details, pickup/delivery scheduling, and contract generation.\n- **Intelligent Dispatch & Matching Engine**: Geospatial proximity queries, automated batch dispatching, candidate scoring, offer lifecycle management, and fleet delegation.\n- **Trip Lifecycle & Real-Time Tracking**: Waypoint routing, driver location telemetry, photo proof-of-pickup / proof-of-delivery, dispute escalation.\n- **Fintech & Wallets**: Chapa, Telebirr, and bank payment gateway integrations, driver wallet balances, ledger transactions, and automated withdrawal processing.\n- **Fleet & Driver Operations**: Vehicle registration, driver KYC document audits, eligibility checks, and real-time fleet analytics.\n- **Admin Control Plane**: Complete platform supervision, user management, financial overrides, matching tuning, and audit logs.\n\n## Authentication Guide\nTo access protected endpoints:\n1. Obtain an access token via `POST /api/v1/auth/login` or `POST /api/v1/auth/verify-otp`.\n2. Include the token in the `Authorization` header of your requests:\n```http\nAuthorization: Bearer <ACCESS_TOKEN>\n```\n\nFor internal background jobs / worker endpoints:\n```http\nx-internal-secret: <INTERNAL_API_SECRET>\n```\n    ",
+    "contact": {
+      "name": "Yene-Chinet Engineering Team",
+      "email": "support@yenechinet.com",
+      "url": "https://yenechinet.com"
+    },
+    "license": {
+      "name": "Proprietary",
+      "url": "https://yenechinet.com/terms"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current Server (Relative Base)"
+    },
+    {
+      "url": "http://localhost:5000",
+      "description": "Local Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health & System",
+      "description": "System status and health check endpoints"
+    },
+    {
+      "name": "Auth",
+      "description": "User authentication, phone OTP verification, and Google OAuth"
+    },
+    {
+      "name": "Users",
+      "description": "User profile details, updates, and profile photo management"
+    },
+    {
+      "name": "Vehicles",
+      "description": "Vehicle registration, listing, and inspection data"
+    },
+    {
+      "name": "Shipments",
+      "description": "Freight requests, price estimation, tracking, and contracts"
+    },
+    {
+      "name": "Drivers",
+      "description": "Driver profiles, availability status, nearby search, and wallet payouts"
+    },
+    {
+      "name": "Trips",
+      "description": "Active trip execution, GPS tracking, route waypoints, and milestone confirmations"
+    },
+    {
+      "name": "Payments",
+      "description": "Payment initialization, gateway verification, callbacks, and webhooks"
+    },
+    {
+      "name": "Reviews",
+      "description": "Driver and customer feedback and rating summaries"
+    },
+    {
+      "name": "Notifications",
+      "description": "In-app notifications and FCM push device token registration"
+    },
+    {
+      "name": "Matching Engine",
+      "description": "Dynamic dispatch, driver candidate ranking, and job offers"
+    },
+    {
+      "name": "Admin Auth",
+      "description": "Administrative authentication and session termination"
+    },
+    {
+      "name": "Admin Users",
+      "description": "Administration of users, customers, and corporate organizations"
+    },
+    {
+      "name": "Admin Drivers & Fleet",
+      "description": "Driver vetting, vehicle verification, and performance analytics"
+    },
+    {
+      "name": "Admin KYC & Documents",
+      "description": "User identity and vehicle document approvals"
+    },
+    {
+      "name": "Admin Shipments & Trips",
+      "description": "Platform freight request monitoring and manual trip overrides"
+    },
+    {
+      "name": "Admin Financial Controls",
+      "description": "Platform wallet adjustments, withdrawal approvals, and dispute arbitration"
+    },
+    {
+      "name": "Admin Analytics & Settings",
+      "description": "Platform KPIs, system parameters, data exports, and audit logs"
+    },
+    {
+      "name": "Internal Services",
+      "description": "Internal worker pipelines and queue event hooks (requires internal secret)"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Standard JWT Bearer token issued upon successful authentication."
+      },
+      "internalSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-internal-secret",
+        "description": "Shared secret key for internal background worker communications."
+      }
+    },
+    "schemas": {
+      "StandardResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Operation completed successfully"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "StandardPaginatedResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Items retrieved successfully"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "example": 45
+              },
+              "page": {
+                "type": "integer",
+                "example": 1
+              },
+              "limit": {
+                "type": "integer",
+                "example": 20
+              },
+              "totalPages": {
+                "type": "integer",
+                "example": 3
+              }
+            }
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 400
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid request parameters"
+          },
+          "stack": {
+            "type": "string",
+            "description": "Included in development mode only"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+251911223344"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "example": "user@example.com"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Abebe Bikila"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "driver",
+              "fleet_owner",
+              "admin",
+              "company"
+            ],
+            "example": "customer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "verified",
+              "rejected",
+              "suspended"
+            ],
+            "example": "verified"
+          },
+          "profilePicture": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Location": {
+        "type": "object",
+        "required": [
+          "addressLine1",
+          "country",
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Addis Ababa Warehouse A"
+          },
+          "addressLine1": {
+            "type": "string",
+            "example": "Bole Sub-city, Woreda 03"
+          },
+          "addressLine2": {
+            "type": "string",
+            "nullable": true,
+            "example": "Near Edna Mall"
+          },
+          "city": {
+            "type": "string",
+            "example": "Addis Ababa"
+          },
+          "region": {
+            "type": "string",
+            "example": "Addis Ababa"
+          },
+          "country": {
+            "type": "string",
+            "example": "Ethiopia"
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "example": 9.0105
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "example": 38.7612
+          }
+        }
+      },
+      "Vehicle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "3-ET-12345"
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "pickup",
+              "small_truck",
+              "medium_truck",
+              "heavy_truck",
+              "flatbed",
+              "refrigerated",
+              "tanker"
+            ],
+            "example": "medium_truck"
+          },
+          "make": {
+            "type": "string",
+            "example": "Isuzu"
+          },
+          "model": {
+            "type": "string",
+            "example": "NPR"
+          },
+          "year": {
+            "type": "integer",
+            "example": 2022
+          },
+          "capacityTon": {
+            "type": "number",
+            "example": 4.5
+          },
+          "capacityCbm": {
+            "type": "number",
+            "example": 18
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "verified",
+              "rejected",
+              "suspended"
+            ],
+            "example": "verified"
+          }
+        }
+      },
+      "Shipment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cargoType": {
+            "type": "string",
+            "example": "Agricultural Produce"
+          },
+          "cargoDescription": {
+            "type": "string",
+            "example": "50 bags of teff grain"
+          },
+          "truckType": {
+            "type": "string",
+            "example": "medium_truck"
+          },
+          "scheduleType": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "scheduled"
+            ],
+            "example": "instant"
+          },
+          "pickupSchedule": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "weightKg": {
+            "type": "number",
+            "example": 2500
+          },
+          "volumeM3": {
+            "type": "number",
+            "example": 8.5
+          },
+          "fragile": {
+            "type": "boolean",
+            "example": false
+          },
+          "requiresLiftgate": {
+            "type": "boolean",
+            "example": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "scheduled",
+              "matching",
+              "driver_assigned",
+              "in_transit",
+              "delivered",
+              "cancelled"
+            ],
+            "example": "matching"
+          },
+          "price": {
+            "type": "number",
+            "example": 4500
+          },
+          "pickupLocation": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "destinationLocation": {
+            "$ref": "#/components/schemas/Location"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/pricing/catalog": {
+      "get": {
+        "summary": "Get Pricing Catalog",
+        "tags": [
+          "Pricing"
+        ],
+        "description": "Returns the published vehicle categories, materials, units, item rates, and trip rules used by the pricing engine. Public and safe to cache.",
+        "responses": {
+          "200": {
+            "description": "Published pricing catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "vehicles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "materials": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "units": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "rules": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pricing/quote": {
+      "post": {
+        "summary": "Quote Shipment Price",
+        "tags": [
+          "Pricing"
+        ],
+        "description": "Computes an itemized price quote. Use mode=auto to price every active vehicle category side-by-side.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "vehicleCategory": {
+                    "type": "string",
+                    "example": "PICKUP"
+                  },
+                  "truckType": {
+                    "type": "string",
+                    "enum": [
+                      "PICKUP",
+                      "MINI_TRUCK",
+                      "MEDIUM_TRUCK",
+                      "HEAVY_TRUCK"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "fixed",
+                      "auto"
+                    ],
+                    "default": "fixed"
+                  },
+                  "distanceKm": {
+                    "type": "number",
+                    "example": 12
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "materialCategoryId",
+                        "unitId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "materialCategoryId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "unitId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "number",
+                          "example": 3
+                        }
+                      }
+                    }
+                  },
+                  "services": {
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    ]
+                  },
+                  "fragile": {
+                    "type": "boolean"
+                  },
+                  "requiresLiftgate": {
+                    "type": "boolean"
+                  },
+                  "roadCondition": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "seasonal": {
+                    "type": "boolean"
+                  },
+                  "discount": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Itemized quote (or side-by-side quotes in auto mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OK",
+                            "MANUAL_REVIEW",
+                            "CAPACITY_EXCEEDED",
+                            "CAPACITY_BELOW_MINIMUM"
+                          ]
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "ETB"
+                        },
+                        "pricingVersion": {
+                          "type": "integer"
+                        },
+                        "breakdown": {
+                          "type": "object"
+                        },
+                        "capacity": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid pricing input"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/catalog": {
+      "get": {
+        "summary": "Admin Pricing Catalog",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete editable catalog"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/vehicles": {
+      "get": {
+        "summary": "List Vehicle Categories",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle categories"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or Update Vehicle Category",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "name",
+                  "baseFare",
+                  "minimumFare",
+                  "perKmRate"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "PICKUP"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Pick-up"
+                  },
+                  "baseFare": {
+                    "type": "number",
+                    "example": 1000
+                  },
+                  "minimumFare": {
+                    "type": "number",
+                    "example": 1000
+                  },
+                  "perKmRate": {
+                    "type": "number",
+                    "example": 25
+                  },
+                  "defaultWeightKg": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "defaultVolumeM3": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "minimumVolumeM3": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "minimumVolumeEnforcement": {
+                    "type": "string",
+                    "enum": ["BLOCK", "WARN", "OFF"]
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "sortOrder": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved vehicle category"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/vehicles/{id}": {
+      "delete": {
+        "summary": "Delete Vehicle Category",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/units": {
+      "get": {
+        "summary": "List Units",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Units"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or Update Unit",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "name",
+                  "symbol"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "allowDecimals": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved unit"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/units/{id}": {
+      "delete": {
+        "summary": "Delete Unit",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/materials": {
+      "get": {
+        "summary": "List Material Categories",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Material categories"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or Update Material Category",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved material category"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/materials/{id}": {
+      "delete": {
+        "summary": "Delete Material Category",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/rates": {
+      "get": {
+        "summary": "List Item Rates",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item rates"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create or Update Item Rate",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved item rate"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/rates/{id}": {
+      "delete": {
+        "summary": "Delete Item Rate",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/trip-rules": {
+      "get": {
+        "summary": "List Trip Rules",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip rules"
+          }
+        }
+      },
+      "post": {
+        "summary": "Upsert Trip Rule",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved trip rule"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Batch Update Trip Rules",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rules"
+                ],
+                "properties": {
+                  "rules": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated trip rules"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/preview": {
+      "post": {
+        "summary": "Preview Quote",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Runs the pricing engine against a sample trip without persisting anything.",
+        "responses": {
+          "200": {
+            "description": "Preview quote breakdown"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/versions": {
+      "get": {
+        "summary": "List Pricing Versions",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pricing versions"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Draft Pricing Version",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Draft version created"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/versions/{id}/publish": {
+      "post": {
+        "summary": "Publish Pricing Version",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Version published"
+          },
+          "422": {
+            "description": "Publish validation failed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/audit": {
+      "get": {
+        "summary": "Pricing Catalog Audit Log",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit entries"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pricing/market-performance": {
+      "get": {
+        "summary": "Market Performance & Calibration",
+        "tags": [
+          "Admin Pricing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estimate accuracy and market metrics"
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "API Root Welcome",
+        "tags": [
+          "Health & System"
+        ],
+        "description": "Returns welcoming metadata and link to API documentation.",
+        "responses": {
+          "200": {
+            "description": "Server is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Yene-chinet API is running"
+                    },
+                    "docs": {
+                      "type": "string",
+                      "example": "/docs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "tags": [
+          "Health & System"
+        ],
+        "description": "Check if the server process is responsive.",
+        "responses": {
+          "200": {
+            "description": "Server is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "summary": "V1 API Health Check",
+        "tags": [
+          "Health & System"
+        ],
+        "description": "Check if the V1 API router is operational.",
+        "responses": {
+          "200": {
+            "description": "V1 API is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "summary": "Register User",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Register a new user account with Ethiopian phone number and receive an SMS OTP for verification.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fullName",
+                  "phone",
+                  "password"
+                ],
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "example": "Abebe Bikila"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "+251911223344",
+                    "description": "Ethiopian format (+2519... or 09...)"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "user@example.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "example": "Password123!"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "driver",
+                      "fleet_owner",
+                      "company"
+                    ],
+                    "default": "customer"
+                  },
+                  "companyName": {
+                    "type": "string",
+                    "example": "Bikila Trading PLC"
+                  },
+                  "tinNumber": {
+                    "type": "string",
+                    "example": "1234567890"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registration initiated; OTP sent to phone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "OTP sent successfully"
+                    },
+                    "registrationToken": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-otp": {
+      "post": {
+        "summary": "Verify Registration OTP",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Verifies the SMS OTP code sent during user registration and returns access and refresh JWT tokens.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone",
+                  "code"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "+251911223344"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "123456"
+                  },
+                  "verificationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP verified, authentication tokens returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/User"
+                    },
+                    "tokens": {
+                      "type": "object",
+                      "properties": {
+                        "access": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string"
+                            },
+                            "expires": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "refresh": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string"
+                            },
+                            "expires": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "User Login",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Login using phone or email and password. Returns JWT access and refresh tokens.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "+251911223344"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "user@example.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "example": "Password123!"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/User"
+                    },
+                    "tokens": {
+                      "type": "object",
+                      "properties": {
+                        "access": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string"
+                            },
+                            "expires": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "refresh": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string"
+                            },
+                            "expires": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "Logout",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Invalidates the refresh token in the database.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refreshToken"
+                ],
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "example": "jwt-refresh-token"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logout successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Logged out successfully"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh-tokens": {
+      "post": {
+        "summary": "Refresh Access Token",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Generates a new access token and refresh token pair using an unexpired refresh token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refreshToken"
+                ],
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tokens refreshed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access": {
+                      "type": "object",
+                      "properties": {
+                        "token": {
+                          "type": "string"
+                        },
+                        "expires": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "refresh": {
+                      "type": "object",
+                      "properties": {
+                        "token": {
+                          "type": "string"
+                        },
+                        "expires": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "summary": "Forgot Password",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Request a password reset OTP for a registered phone number or email address.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "+251911223344"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "user@example.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset OTP dispatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Reset code sent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "summary": "Reset Password",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Set a new password using the reset token received via OTP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "newPassword"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "example": "reset-token-or-code"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "+251911223344"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "example": "NewSecurePassword123!"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Password reset successfully"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google/url": {
+      "get": {
+        "summary": "Generate Google OAuth URL",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Builds Google OAuth consent URL for client redirection.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "consent",
+                "select_account"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Google Auth URL generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "summary": "Google OAuth Sign-In",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Authenticate with a verified Google ID token from mobile or web client.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "idToken"
+                ],
+                "properties": {
+                  "idToken": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJSUzI1NiIs..."
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "+251911223344"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "driver",
+                      "fleet_owner",
+                      "company"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/User"
+                    },
+                    "tokens": {
+                      "type": "object"
+                    },
+                    "requiresPhoneVerification": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "summary": "Get Current User Profile",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current user profile data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update Current User Profile",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "example": "Abebe Kebede"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "abebe@example.com"
+                  },
+                  "preferredLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "am",
+                      "en",
+                      "om",
+                      "ti"
+                    ],
+                    "example": "am"
+                  },
+                  "notificationPreferences": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User profile updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/profile-picture": {
+      "get": {
+        "summary": "Get Profile Picture",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile picture details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "profilePicture": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update Profile Picture",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "profilePictureUrl"
+                ],
+                "properties": {
+                  "profilePictureUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile picture updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Profile Picture",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile picture removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles": {
+      "post": {
+        "summary": "Register Vehicle",
+        "tags": [
+          "Vehicles"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Allows drivers and fleet owners to register commercial transport vehicles.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "plateNumber",
+                  "vehicleType",
+                  "capacityKg"
+                ],
+                "properties": {
+                  "plateNumber": {
+                    "type": "string",
+                    "example": "3-ET-12345",
+                    "description": "Unique vehicle plate number (min 3, max 32 chars)"
+                  },
+                  "vehicleType": {
+                    "type": "string",
+                    "enum": [
+                      "PICKUP",
+                      "MINI_TRUCK",
+                      "MEDIUM_TRUCK",
+                      "HEAVY_TRUCK"
+                    ],
+                    "example": "MEDIUM_TRUCK"
+                  },
+                  "capacityKg": {
+                    "type": "number",
+                    "example": 4500,
+                    "description": "Maximum payload capacity in kilograms (must be > 0)"
+                  },
+                  "brand": {
+                    "type": "string",
+                    "example": "Isuzu"
+                  },
+                  "model": {
+                    "type": "string",
+                    "example": "NPR"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "example": 2022
+                  },
+                  "capacityM3": {
+                    "type": "number",
+                    "example": 18.5,
+                    "description": "Cargo volume capacity in cubic meters"
+                  },
+                  "vin": {
+                    "type": "string",
+                    "example": "1HGCR2F83HA123456"
+                  },
+                  "imageUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://storage.yenechinet.com/vehicles/isuzu-npr.jpg"
+                  },
+                  "ownershipFileUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://storage.yenechinet.com/docs/libre.jpg"
+                  },
+                  "insuranceFileUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://storage.yenechinet.com/docs/insurance.jpg"
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "46908552-8700-47fa-8041-3bb7c24f603c"
+                  },
+                  "currentDriverUserId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "29eec148-1e39-4206-b1e3-4602ea7d52ae"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Vehicle registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Vehicle"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles/my": {
+      "get": {
+        "summary": "List My Vehicles",
+        "tags": [
+          "Vehicles"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of owned vehicles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Vehicle"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles/{vehicleId}": {
+      "get": {
+        "summary": "Get Vehicle Details",
+        "tags": [
+          "Vehicles"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle record details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Vehicle"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/estimate-price": {
+      "post": {
+        "summary": "Estimate Shipment Price",
+        "tags": [
+          "Shipments"
+        ],
+        "description": "Public calculation of approximate shipping fare based on cargo weight, volume, and special equipment needs.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "weightKg": {
+                    "type": "number",
+                    "example": 1200
+                  },
+                  "volumeM3": {
+                    "type": "number",
+                    "example": 4.5
+                  },
+                  "fragile": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "requiresLiftgate": {
+                    "type": "boolean",
+                    "example": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Price estimation breakdown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "estimatedFare": {
+                          "type": "number",
+                          "example": 3200
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "ETB"
+                        },
+                        "breakdown": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/active-count": {
+      "get": {
+        "summary": "Get Active Shipments Count",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Number of currently active shipments for user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "activeCount": {
+                          "type": "integer",
+                          "example": 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments": {
+      "post": {
+        "summary": "Create Freight Shipment Order",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Create a freight booking with pickup and dropoff coordinates, cargo dimensions, and schedule.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cargoType",
+                  "pickup",
+                  "destination"
+                ],
+                "properties": {
+                  "cargoType": {
+                    "type": "string",
+                    "example": "Construction Materials"
+                  },
+                  "truckType": {
+                    "type": "string",
+                    "example": "heavy_truck"
+                  },
+                  "deliveryUrgency": {
+                    "type": "string",
+                    "example": "standard"
+                  },
+                  "scheduleType": {
+                    "type": "string",
+                    "enum": [
+                      "instant",
+                      "scheduled"
+                    ],
+                    "default": "instant"
+                  },
+                  "pickupSchedule": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "pickupWindowEnd": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "cargoDescription": {
+                    "type": "string",
+                    "example": "Cement sacks and rebar"
+                  },
+                  "weightKg": {
+                    "type": "number",
+                    "example": 5000
+                  },
+                  "volumeM3": {
+                    "type": "number",
+                    "example": 12
+                  },
+                  "fragile": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "requiresLiftgate": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "cargoPhotos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "pickup": {
+                    "$ref": "#/components/schemas/Location"
+                  },
+                  "destination": {
+                    "$ref": "#/components/schemas/Location"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Shipment created and ready for matching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Shipment"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/my": {
+      "get": {
+        "summary": "List My Shipments",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "scheduled",
+                "matching",
+                "driver_assigned",
+                "in_transit",
+                "delivered",
+                "cancelled",
+                "active"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of user shipments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Shipment"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/{shipmentId}": {
+      "get": {
+        "summary": "Get Shipment By ID",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shipment details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Shipment"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/{shipmentId}/track": {
+      "get": {
+        "summary": "Track Shipment Live",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live tracking telemetry and trip status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "example": "in_transit"
+                        },
+                        "driverLocation": {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "etaMinutes": {
+                          "type": "integer",
+                          "example": 35
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/{shipmentId}/customer-confirm": {
+      "put": {
+        "summary": "Customer Delivery Confirmation",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "confirmed"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delivery confirmed and funds released to driver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/{shipmentId}/ratings": {
+      "post": {
+        "summary": "Submit Shipment Rating",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "overallRating",
+                  "punctualityRating",
+                  "cargoSafetyRating"
+                ],
+                "properties": {
+                  "overallRating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "example": 5
+                  },
+                  "punctualityRating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "example": 5
+                  },
+                  "cargoSafetyRating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "example": 5
+                  },
+                  "feedback": {
+                    "type": "string",
+                    "example": "Excellent driver, arrived on time!"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rating submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/{shipmentId}/contract": {
+      "get": {
+        "summary": "Get Shipment Contract",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Electronic contract terms and document link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "contractUrl": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shipments/{shipmentId}/contract/signed": {
+      "get": {
+        "summary": "Get Signed Contract",
+        "tags": [
+          "Shipments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed PDF document and signature timestamps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "signedPdfUrl": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/register": {
+      "post": {
+        "summary": "Register as Driver",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Submit driving license and verification credentials for platform approval.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "licenseNumber",
+                  "documents"
+                ],
+                "properties": {
+                  "licenseNumber": {
+                    "type": "string",
+                    "example": "DL-ETH-99281",
+                    "description": "Driver license number"
+                  },
+                  "nationalIdNumber": {
+                    "type": "string",
+                    "example": "ETH-NAT-123456",
+                    "description": "National ID number (optional)"
+                  },
+                  "activeVehicleId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "29eec148-1e39-4206-b1e3-4602ea7d52ae",
+                    "description": "UUID of the assigned vehicle (optional)"
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "46908552-8700-47fa-8041-3bb7c24f603c",
+                    "description": "UUID of the fleet/organization (optional)"
+                  },
+                  "documents": {
+                    "type": "object",
+                    "required": [
+                      "nationalIdFrontUrl",
+                      "nationalIdBackUrl",
+                      "licenseFrontUrl",
+                      "licenseBackUrl"
+                    ],
+                    "properties": {
+                      "nationalIdFrontUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://storage.yenechinet.com/docs/national-id-front.jpg"
+                      },
+                      "nationalIdBackUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://storage.yenechinet.com/docs/national-id-back.jpg"
+                      },
+                      "licenseFrontUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://storage.yenechinet.com/docs/license-front.jpg"
+                      },
+                      "licenseBackUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://storage.yenechinet.com/docs/license-back.jpg"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Driver profile registered; pending admin verification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Driver registration completed successfully"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me": {
+      "get": {
+        "summary": "Get Driver Profile",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Driver profile and metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update Driver Profile",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "licenseNumber": {
+                    "type": "string",
+                    "example": "DL-ETH-99281"
+                  },
+                  "nationalIdNumber": {
+                    "type": "string",
+                    "example": "ETH-NAT-123456"
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "activeVehicleId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "documents": {
+                    "type": "object",
+                    "properties": {
+                      "nationalIdFrontUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "nationalIdBackUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "licenseFrontUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "licenseBackUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Driver profile updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me/status": {
+      "patch": {
+        "summary": "Toggle Driver Online/Offline Status",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "onlineStatus"
+                ],
+                "properties": {
+                  "onlineStatus": {
+                    "type": "boolean",
+                    "example": true
+                  },
+                  "currentLatitude": {
+                    "type": "number",
+                    "example": 9.0105
+                  },
+                  "currentLongitude": {
+                    "type": "number",
+                    "example": 38.7612
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Driver status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/online-count": {
+      "get": {
+        "summary": "Get Count of Online Drivers",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Online drivers count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "example": 42
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/nearby": {
+      "get": {
+        "summary": "Find Nearby Drivers",
+        "tags": [
+          "Drivers"
+        ],
+        "description": "Geospatial query to locate available drivers within radius.",
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "example": 9.0105
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "example": 38.7612
+            }
+          },
+          {
+            "name": "radiusKm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 15
+            }
+          },
+          {
+            "name": "vehicleType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of nearby drivers with coordinates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me/eligibility": {
+      "get": {
+        "summary": "Check Driver Eligibility",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Verifies if the driver has active insurance, valid KYC, zero suspensions, and verified vehicle.",
+        "responses": {
+          "200": {
+            "description": "Eligibility determination and checklist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "isEligible": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me/earnings/summary": {
+      "get": {
+        "summary": "Driver Earnings Summary",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Earnings summary for today, week, and month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "today": {
+                          "type": "number",
+                          "example": 3400
+                        },
+                        "thisWeek": {
+                          "type": "number",
+                          "example": 18500
+                        },
+                        "thisMonth": {
+                          "type": "number",
+                          "example": 64200
+                        },
+                        "totalTrips": {
+                          "type": "integer",
+                          "example": 28
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me/wallet": {
+      "get": {
+        "summary": "Driver Wallet Balance",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Wallet balance details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "availableBalance": {
+                          "type": "number",
+                          "example": 12500
+                        },
+                        "pendingBalance": {
+                          "type": "number",
+                          "example": 3000
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "ETB"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me/transactions": {
+      "get": {
+        "summary": "Driver Transactions History",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of earnings credits and withdrawal debits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers/me/withdraw": {
+      "post": {
+        "summary": "Request Withdrawal",
+        "tags": [
+          "Drivers"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Submit request to withdraw funds to bank account or Telebirr.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "amount",
+                  "method"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "minimum": 10,
+                    "example": 5000,
+                    "description": "Withdrawal amount in ETB"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "bank_transfer",
+                      "mobile_money"
+                    ],
+                    "example": "bank_transfer",
+                    "description": "Payment method: bank_transfer or mobile_money (also accepts payoutMethod)"
+                  },
+                  "payoutMethod": {
+                    "type": "string",
+                    "enum": [
+                      "bank_transfer",
+                      "mobile_money"
+                    ],
+                    "example": "bank_transfer",
+                    "description": "Alias for method"
+                  },
+                  "accountNumber": {
+                    "type": "string",
+                    "example": "1000123456789",
+                    "description": "Bank account number or mobile phone number"
+                  },
+                  "accountHolder": {
+                    "type": "string",
+                    "example": "Abebe Bikila",
+                    "description": "Name of account holder (also accepts accountName)"
+                  },
+                  "accountName": {
+                    "type": "string",
+                    "example": "Abebe Bikila",
+                    "description": "Alias for accountHolder"
+                  },
+                  "bankName": {
+                    "type": "string",
+                    "example": "Commercial Bank of Ethiopia",
+                    "description": "Name of the destination bank"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Withdrawal request submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Withdrawal request created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/my": {
+      "get": {
+        "summary": "List My Trips",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of trips assigned to driver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}": {
+      "get": {
+        "summary": "Get Trip Details",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip record details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/location": {
+      "get": {
+        "summary": "Get Trip Driver Location",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Driver coordinates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "latitude": {
+                      "type": "number",
+                      "example": 9.0105
+                    },
+                    "longitude": {
+                      "type": "number",
+                      "example": 38.7612
+                    },
+                    "heading": {
+                      "type": "number",
+                      "example": 180
+                    },
+                    "speed": {
+                      "type": "number",
+                      "example": 45.2
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/route": {
+      "get": {
+        "summary": "Get Trip Navigation Route",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Optimized polyline and turn-by-turn guidance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "polyline": {
+                      "type": "string"
+                    },
+                    "distanceMeters": {
+                      "type": "number",
+                      "example": 15400
+                    },
+                    "durationSeconds": {
+                      "type": "number",
+                      "example": 2100
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/status": {
+      "patch": {
+        "summary": "Update Trip Milestone Status",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "assigned",
+                      "cargo_picked",
+                      "in_transit",
+                      "arrived_at_dropoff",
+                      "delivered",
+                      "cancelled"
+                    ],
+                    "example": "in_transit"
+                  },
+                  "photoUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "description": "Optional photos for status transition"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated and customer notified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/photos": {
+      "get": {
+        "summary": "Get Trip Photos",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pickup and delivery proof photos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/photos/upload-url": {
+      "post": {
+        "summary": "Generate Photo Upload S3 URL",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fileName",
+                  "contentType"
+                ],
+                "properties": {
+                  "fileName": {
+                    "type": "string",
+                    "example": "cargo-delivery-proof.jpg"
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp",
+                      "image/heic",
+                      "image/heif"
+                    ],
+                    "example": "image/jpeg"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Presigned upload URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uploadUrl": {
+                      "type": "string"
+                    },
+                    "fileKey": {
+                      "type": "string"
+                    },
+                    "downloadUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/pickup-confirm": {
+      "post": {
+        "summary": "Driver Confirm Cargo Pickup",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "photoUrls"
+                ],
+                "properties": {
+                  "photoUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri",
+                      "example": "https://storage.yenechinet.com/trips/pickup-1.jpg"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "Array of 1 to 5 pickup proof photos"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pickup confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/delivery-confirm": {
+      "post": {
+        "summary": "Driver Confirm Cargo Delivery",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "photoUrls"
+                ],
+                "properties": {
+                  "photoUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri",
+                      "example": "https://storage.yenechinet.com/trips/delivery-1.jpg"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "description": "Array of 1 to 5 delivery proof photos"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delivery confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/dispute": {
+      "post": {
+        "summary": "Raise Trip Dispute",
+        "tags": [
+          "Trips"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "example": "Customer was not present at dropoff location"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Dispute ticket opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "ticketId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/init": {
+      "post": {
+        "summary": "Initialize Payment",
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Initialize a payment for a freight request via Chapa, Telebirr, or direct bank transfer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "freightRequestId",
+                  "paymentMethod"
+                ],
+                "properties": {
+                  "freightRequestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "chapa",
+                      "telebirr",
+                      "cbe",
+                      "cash"
+                    ],
+                    "example": "chapa"
+                  },
+                  "returnUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment checkout session initiated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checkoutUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "txRef": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/verify": {
+      "get": {
+        "summary": "Verify Payment",
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tx_ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "tx-freight-12345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment verification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "paid"
+                    },
+                    "amount": {
+                      "type": "number",
+                      "example": 4500
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/pending-count": {
+      "get": {
+        "summary": "Get Pending Payment Count",
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Count of pending payments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pendingCount": {
+                          "type": "integer",
+                          "example": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/freight-request/{freightRequestId}": {
+      "get": {
+        "summary": "Get Payment By Freight Request",
+        "tags": [
+          "Payments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "freightRequestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment record for freight request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/callback": {
+      "get": {
+        "summary": "Payment Gateway Callback",
+        "tags": [
+          "Payments"
+        ],
+        "description": "Browser return URL invoked by payment gateway after user payment completion.",
+        "responses": {
+          "302": {
+            "description": "Redirect to client mobile app / web app"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/webhook": {
+      "post": {
+        "summary": "Payment Gateway Webhook",
+        "tags": [
+          "Payments"
+        ],
+        "description": "Instant Payment Notification (IPN) webhook triggered asynchronously by Chapa/Telebirr.",
+        "responses": {
+          "200": {
+            "description": "Webhook acknowledged"
+          }
+        }
+      }
+    },
+    "/api/v1/matching/{shipmentId}/start": {
+      "post": {
+        "summary": "Start Matching Dispatch",
+        "tags": [
+          "Matching Engine"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching engine search initiated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "example": "searching"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matching/{shipmentId}/status": {
+      "get": {
+        "summary": "Get Matching Status",
+        "tags": [
+          "Matching Engine"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current matching round and active offer state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "example": "matching"
+                        },
+                        "round": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matching/{shipmentId}/cancel": {
+      "post": {
+        "summary": "Cancel Matching",
+        "tags": [
+          "Matching Engine"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching search cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matching/offers": {
+      "get": {
+        "summary": "List Active Driver Offers",
+        "tags": [
+          "Matching Engine"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of job offers available to driver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matching/offers/{offerId}/accept": {
+      "post": {
+        "summary": "Driver Accept Matching Offer",
+        "tags": [
+          "Matching Engine"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Offer accepted; Trip created and dispatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "tripId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matching/offers/{offerId}/reject": {
+      "post": {
+        "summary": "Driver Reject Matching Offer",
+        "tags": [
+          "Matching Engine"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Offer rejected; Cascaded to next candidate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "summary": "List Notifications",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardPaginatedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "summary": "Get Unread Notifications Count",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unread count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "unreadCount": {
+                          "type": "integer",
+                          "example": 3
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/mark-all-read": {
+      "post": {
+        "summary": "Mark All Notifications As Read",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All notifications marked as read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/fcm-token": {
+      "post": {
+        "summary": "Register FCM Device Token",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "example": "fcm-device-push-token"
+                  },
+                  "deviceType": {
+                    "type": "string",
+                    "enum": [
+                      "android",
+                      "ios",
+                      "web"
+                    ],
+                    "example": "android"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device token registered for push notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth/login": {
+      "post": {
+        "summary": "Admin Login",
+        "tags": [
+          "Admin Auth"
+        ],
+        "description": "Authenticate admin portal user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "admin@yenechinet.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "example": "AdminSecret123!"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Admin login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "user": {
+                          "$ref": "#/components/schemas/User"
+                        },
+                        "tokens": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "summary": "List Platform Users",
+        "tags": [
+          "Admin Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "driver",
+                "fleet_owner",
+                "admin",
+                "company"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "verified",
+                "rejected",
+                "suspended"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of platform users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardPaginatedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/overview": {
+      "get": {
+        "summary": "Platform Analytics Overview",
+        "tags": [
+          "Admin Analytics & Settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "KPI metrics summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "totalUsers": {
+                          "type": "integer",
+                          "example": 1420
+                        },
+                        "activeTrips": {
+                          "type": "integer",
+                          "example": 18
+                        },
+                        "completedTrips": {
+                          "type": "integer",
+                          "example": 980
+                        },
+                        "totalGrossRevenue": {
+                          "type": "number",
+                          "example": 3420000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "summary": "Get Platform Settings",
+        "tags": [
+          "Admin Analytics & Settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current platform configurations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update Platform Settings",
+        "tags": [
+          "Admin Analytics & Settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Platform settings updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/matching/health": {
+      "get": {
+        "summary": "Internal Matching Worker Health",
+        "tags": [
+          "Internal Services"
+        ],
+        "security": [
+          {
+            "internalSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching workers healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/matching/metrics": {
+      "get": {
+        "summary": "Internal Queue Metrics",
+        "tags": [
+          "Internal Services"
+        ],
+        "security": [
+          {
+            "internalSecret": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BullMQ queue metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "activeJobs": {
+                      "type": "integer",
+                      "example": 4
+                    },
+                    "waitingJobs": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "completedJobs": {
+                      "type": "integer",
+                      "example": 1420
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

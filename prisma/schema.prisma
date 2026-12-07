@@ -1,0 +1,963 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                   String               @id @default(uuid()) @db.Uuid
+  role                 UserRole
+  fullName             String
+  phone                String               @unique
+  email                String?              @unique
+  passwordHash         String
+  status               VerificationStatus   @default(pending)
+  notificationsEnabled Boolean              @default(true)
+  lastLoginAt          DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  deletedAt            DateTime?
+  addressId            String?              @unique @db.Uuid
+  profileImageUrl      String?
+  customerProfile      CustomerProfile?
+  driverProfile        DriverProfile?
+  companyProfile       CompanyProfile?
+  freightRequests      FreightRequest[]
+  notifications        Notification[]
+  organizations        Organization[]
+  organizationMembers  OrganizationMember[]
+  paymentsReceived     Payment[]            @relation("Payee")
+  paymentsMade         Payment[]            @relation("Payer")
+  reviewsReceived      Review[]             @relation("Reviewed")
+  reviewsGiven         Review[]             @relation("Reviewer")
+  trips                Trip[]
+  addressLocation      Location?            @relation("UserAddress", fields: [addressId], references: [id])
+  documents            UserDocument[]
+  vehiclesDriving      Vehicle[]            @relation("VehicleDriver")
+  vehiclesOwned        Vehicle[]            @relation("VehicleOwner")
+  walletAccount        WalletAccount?
+  authTokens           AuthToken[]
+  driverOffers         DriverOffer[]
+  preferredDrivers     PreferredDriver[]
+  fcmTokens            FcmToken[]
+  withdrawalRequests   WithdrawalRequest[]
+  driverDisputes       Dispute[]            @relation("DriverDisputes")
+  customerDisputes     Dispute[]            @relation("CustomerDisputes")
+  openedDisputes       Dispute[]            @relation("DisputeOpeners")
+  adminAuditLogs       AdminAuditLog[]
+}
+
+model AuthToken {
+  id          String   @id @default(uuid()) @db.Uuid
+  token       String   @unique
+  userId      String   @db.Uuid
+  type        String
+  expiresAt   DateTime
+  blacklisted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_tokens")
+}
+
+model CustomerProfile {
+  userId            String    @id @db.Uuid
+  companyName       String?
+  preferredLanguage String?
+  defaultLocationId String?   @db.Uuid
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  defaultLocation   Location? @relation(fields: [defaultLocationId], references: [id])
+  user              User      @relation(fields: [userId], references: [id])
+}
+
+model Organization {
+  id              String               @id @default(uuid()) @db.Uuid
+  name            String
+  orgType         String
+  createdByUserId String               @db.Uuid
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  driverProfiles  DriverProfile[]
+  createdBy       User                 @relation(fields: [createdByUserId], references: [id])
+  members         OrganizationMember[]
+  vehicles        Vehicle[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  memberRole     String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model CompanyProfile {
+  userId      String   @id @db.Uuid
+  companyName String
+  tinNumber   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DriverProfile {
+  userId                String             @id @db.Uuid
+  organizationId        String?            @db.Uuid
+  nationalIdNumber      String?            @unique
+  licenseNumber         String?            @unique
+  approvalStatus        VerificationStatus @default(pending)
+  onlineStatus          Boolean            @default(false)
+  preferredLanguage     String?
+  activeVehicleId       String?            @db.Uuid
+  ratingAvg             Float              @default(0)
+  ratingCount           Int                @default(0)
+  isEligibleForMatching Boolean            @default(false)
+  acceptedJobs          Int                @default(0)
+  totalOfferedJobs      Int                @default(0)
+  completedTrips        Int                @default(0)
+  cancelledTrips        Int                @default(0)
+  cancelledRecently     Boolean            @default(false)
+  cancelledRecentlyAt   DateTime?
+  penaltyBalance        Float              @default(0)
+  activeDispute         Boolean            @default(false)
+  insuranceExpiry       DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  activeVehicle         Vehicle?           @relation(fields: [activeVehicleId], references: [id])
+  organization          Organization?      @relation(fields: [organizationId], references: [id])
+  user                  User               @relation(fields: [userId], references: [id])
+  preferredByCustomers  PreferredDriver[]
+  routeHistory          RouteHistory[]
+}
+
+model Vehicle {
+  id                  String            @id @default(uuid()) @db.Uuid
+  organizationId      String?           @db.Uuid
+  ownerUserId         String?           @db.Uuid
+  plateNumber         String            @unique
+  vin                 String?           @unique
+  vehicleType         VehicleType
+  brand               String?
+  model               String?
+  year                Int?
+  capacityKg          Float
+  capacityM3          Float?
+  vehicleCategoryId   String?           @db.Uuid
+  vehicleCategory     VehicleCategory?  @relation(fields: [vehicleCategoryId], references: [id])
+  status              VehicleStatus     @default(active)
+  currentDriverUserId String?           @db.Uuid
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  imageUrl            String?
+  driverProfiles      DriverProfile[]
+  trips               Trip[]
+  currentDriver       User?             @relation("VehicleDriver", fields: [currentDriverUserId], references: [id])
+  organization        Organization?     @relation(fields: [organizationId], references: [id])
+  owner               User?             @relation("VehicleOwner", fields: [ownerUserId], references: [id])
+  documents           VehicleDocument[]
+  driverOffers        DriverOffer[]
+
+  @@index([vehicleCategoryId])
+}
+
+model Location {
+  id               String            @id @default(uuid()) @db.Uuid
+  label            String?
+  addressLine1     String
+  addressLine2     String?
+  city             String?
+  region           String?
+  country          String
+  postalCode       String?
+  latitude         Float
+  longitude        Float
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  customerProfiles CustomerProfile[]
+  dropoffRequests  FreightRequest[]  @relation("Dropoff")
+  pickupRequests   FreightRequest[]  @relation("Pickup")
+  addressedUser    User?             @relation("UserAddress")
+}
+
+model FreightRequest {
+  id                      String               @id @default(uuid()) @db.Uuid
+  requestNo               String               @unique
+  customerUserId          String               @db.Uuid
+  pickupLocationId        String               @db.Uuid
+  dropoffLocationId       String               @db.Uuid
+  cargoType               String
+  cargoDescription        String?
+  weightKg                Float?
+  volumeM3                Float?
+  fragile                 Boolean              @default(false)
+  requiresLiftgate        Boolean              @default(false)
+  estimatedPrice          Float?
+  totalPrice              Float?
+  serviceFee              Float?
+  platformFee             Float?
+  vatAmount               Float?
+  distanceKm              Float?
+  breakdown               Json?
+  minimumFareApplied      Boolean              @default(false)
+  pricingVersionId        String?              @db.Uuid
+  vehicleCategoryId       String?              @db.Uuid
+  lockedPrice             Float?
+  lockedAt                DateTime?
+  currency                String               @default("ETB")
+  status                  FreightRequestStatus @default(pending)
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  truckType               VehicleType?
+  deliveryUrgency         String?
+  pickupSchedule          DateTime?
+  scheduleType            ScheduleType? // NEW — null for instant, "scheduled" for scheduled shipments
+  scheduledAt             DateTime? // NEW — when the shipment was scheduled (createdAt for scheduled)
+  pickupWindowEnd         DateTime? // NEW — end of the pickup window (pickupSchedule + 30min)
+  claimedByOrganizationId String?              @db.Uuid
+  contractPdfUrl          String?
+  contractPdfs            ContractPdf[]
+  customer                User                 @relation(fields: [customerUserId], references: [id])
+  dropoffLocation         Location             @relation("Dropoff", fields: [dropoffLocationId], references: [id])
+  pickupLocation          Location             @relation("Pickup", fields: [pickupLocationId], references: [id])
+  photos                  ShipmentPhoto[]
+  trip                    Trip?
+  customerConfirmedAt     DateTime?
+  matchingRuns            MatchingRun[]
+  driverOffers            DriverOffer[]
+  matchLogs               MatchLog[]
+  payments                Payment[]
+  vehicleCategory         VehicleCategory?     @relation(fields: [vehicleCategoryId], references: [id])
+  items                   FreightRequestItem[]
+
+  @@index([vehicleCategoryId])
+  @@index([pricingVersionId])
+}
+
+model MatchLog {
+  id               String    @id @default(uuid()) @db.Uuid
+  freightRequestId String    @db.Uuid
+  driverUserId     String?   @db.Uuid
+  attemptNumber    Int?
+  distanceScore    Float?
+  ratingScore      Float?
+  acceptanceScore  Float?
+  totalScore       Float?
+  notifiedAt       DateTime?
+  response         String?
+  respondedAt      DateTime?
+  createdAt        DateTime  @default(now())
+
+  freightRequest FreightRequest @relation(fields: [freightRequestId], references: [id], onDelete: Cascade)
+
+  @@index([freightRequestId])
+  @@index([driverUserId])
+}
+
+model ContractPdf {
+  id               String         @id @default(uuid()) @db.Uuid
+  freightRequestId String         @db.Uuid
+  url              String
+  bucket           String
+  key              String
+  size             Int?
+  contentType      String?
+  createdAt        DateTime       @default(now())
+  freightRequest   FreightRequest @relation(fields: [freightRequestId], references: [id], onDelete: Cascade)
+
+  @@index([freightRequestId])
+}
+
+model ShipmentPhoto {
+  id               String         @id @default(uuid()) @db.Uuid
+  freightRequestId String         @db.Uuid
+  imageUrl         String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  freightRequest   FreightRequest @relation(fields: [freightRequestId], references: [id], onDelete: Cascade)
+}
+
+model Trip {
+  id                   String         @id @default(uuid()) @db.Uuid
+  freightRequestId     String         @unique @db.Uuid
+  assignedDriverUserId String         @db.Uuid
+  assignedVehicleId    String         @db.Uuid
+  status               TripStatus     @default(assigned)
+  scheduledPickupAt    DateTime? // NEW — for TripStatus.scheduled, stores the scheduled pickup time
+  startedAt            DateTime?
+  completedAt          DateTime?
+  pickupConfirmedAt    DateTime?
+  deliveryConfirmedAt  DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  payment              Payment?
+  reviews              Review[]
+  assignedDriver       User           @relation(fields: [assignedDriverUserId], references: [id])
+  assignedVehicle      Vehicle        @relation(fields: [assignedVehicleId], references: [id])
+  freightRequest       FreightRequest @relation(fields: [freightRequestId], references: [id])
+  photos               TripPhoto[]
+  disputes             Dispute[]
+
+  @@index([assignedDriverUserId])
+  @@index([status])
+  @@index([assignedDriverUserId, status])
+}
+
+model TripPhoto {
+  id        String        @id @default(uuid()) @db.Uuid
+  tripId    String        @db.Uuid
+  photoType TripPhotoType
+  imageUrl  String
+  createdAt DateTime      @default(now())
+  trip      Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+}
+
+enum TripPhotoType {
+  pickup
+  delivery
+}
+
+model Payment {
+  id               String          @id @default(uuid()) @db.Uuid
+  tripId           String?         @unique @db.Uuid
+  freightRequestId String?         @db.Uuid
+  payerUserId      String          @db.Uuid
+  payeeUserId      String          @db.Uuid
+  method           PaymentMethod
+  amount           Float
+  status           PaymentStatus   @default(pending)
+  chapaTxRef       String?         @unique
+  chapaResponse    Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  payee            User            @relation("Payee", fields: [payeeUserId], references: [id])
+  payer            User            @relation("Payer", fields: [payerUserId], references: [id])
+  trip             Trip?           @relation(fields: [tripId], references: [id])
+  freightRequest   FreightRequest? @relation(fields: [freightRequestId], references: [id])
+
+  @@index([freightRequestId])
+  @@index([tripId])
+}
+
+model WalletAccount {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @unique @db.Uuid
+  balance      Float         @default(0)
+  currency     String        @default("ETB")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id])
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          String              @id @default(uuid()) @db.Uuid
+  walletId    String              @db.Uuid
+  amount      Float
+  type        TransactionType
+  category    TransactionCategory
+  description String?
+  tripId      String?             @db.Uuid
+  reference   String?
+  createdAt   DateTime            @default(now())
+  wallet      WalletAccount       @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@unique([reference, type, category])
+  @@index([walletId])
+  @@index([walletId, type])
+  @@index([walletId, createdAt])
+  @@index([reference])
+  @@index([reference, type])
+}
+
+enum TransactionType {
+  credit
+  debit
+}
+
+enum TransactionCategory {
+  trip_earning
+  withdrawal
+  bonus
+  refund
+}
+
+model Review {
+  id             String   @id @default(uuid()) @db.Uuid
+  tripId         String   @db.Uuid
+  reviewerUserId String   @db.Uuid
+  reviewedUserId String   @db.Uuid
+  rating         Int
+  reviewText     String?
+  createdAt      DateTime @default(now())
+  reviewed       User     @relation("Reviewed", fields: [reviewedUserId], references: [id])
+  reviewer       User     @relation("Reviewer", fields: [reviewerUserId], references: [id])
+  trip           Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, reviewerUserId])
+  @@index([reviewedUserId])
+}
+
+model Notification {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @db.Uuid
+  title     String
+  body      String
+  type      String             @default("system")
+  status    NotificationStatus @default(queued)
+  metadata  Json?
+  createdAt DateTime           @default(now())
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([createdAt])
+}
+
+model FcmToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  token      String   @unique
+  deviceType String   @default("unknown")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserDocument {
+  id              String         @id @default(uuid()) @db.Uuid
+  userId          String         @db.Uuid
+  type            DocumentType
+  side            DocumentSide
+  fileUrl         String
+  status          DocumentStatus @default(pending)
+  rejectionReason String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, side])
+}
+
+model VehicleDocument {
+  id              String              @id @default(uuid()) @db.Uuid
+  vehicleId       String              @db.Uuid
+  type            VehicleDocumentType
+  fileUrl         String
+  status          DocumentStatus      @default(pending)
+  rejectionReason String?
+  issuedAt        DateTime?
+  expiresAt       DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  vehicle         Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId])
+}
+
+enum UserRole {
+  customer
+  driver
+  fleet_owner
+  admin
+  company
+}
+
+enum VerificationStatus {
+  pending
+  verified
+  rejected
+  suspended
+}
+
+enum VehicleStatus {
+  active
+  inactive
+  maintenance
+  retired
+}
+
+enum VehicleType {
+  PICKUP
+  MINI_TRUCK
+  MEDIUM_TRUCK
+  HEAVY_TRUCK
+}
+
+enum FreightRequestStatus {
+  pending
+  scheduled // NEW — shipment created with future pickupSchedule, waiting for pickup time
+  matching
+  matching_failed
+  driver_assigned
+  in_transit
+  delivered
+  cancelled
+}
+
+model MatchingRun {
+  id               String            @id @default(uuid()) @db.Uuid
+  freightRequestId String            @db.Uuid
+  status           MatchingRunStatus @default(queued)
+  attempt          Int               @default(1)
+  pickupLat        Float
+  pickupLng        Float
+  dropoffLat       Float
+  dropoffLng       Float
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  failureReason    String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  freightRequest FreightRequest @relation(fields: [freightRequestId], references: [id])
+  offers         DriverOffer[]
+
+  @@index([freightRequestId])
+}
+
+model DriverOffer {
+  id               String      @id @default(uuid()) @db.Uuid
+  freightRequestId String      @db.Uuid
+  matchingRunId    String?     @db.Uuid
+  driverUserId     String      @db.Uuid
+  vehicleId        String?     @db.Uuid
+  status           OfferStatus @default(candidate)
+  score            Float
+  distanceMeters   Int
+  etaSeconds       Int
+  sentAt           DateTime?
+  expiresAt        DateTime?
+  respondedAt      DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  driver         User           @relation(fields: [driverUserId], references: [id])
+  freightRequest FreightRequest @relation(fields: [freightRequestId], references: [id])
+  matchingRun    MatchingRun?   @relation(fields: [matchingRunId], references: [id])
+  vehicle        Vehicle?       @relation(fields: [vehicleId], references: [id])
+
+  @@unique([freightRequestId, driverUserId], name: "uniq_offer_per_driver_per_request")
+  @@index([freightRequestId])
+  @@index([driverUserId])
+}
+
+enum OfferStatus {
+  candidate
+  sent
+  viewed
+  accepted
+  fulfilled
+  rejected
+  expired
+  withdrawn
+}
+
+enum MatchingRunStatus {
+  queued
+  running
+  cancelled
+  failed
+  assigned
+}
+
+enum TripStatus {
+  scheduled // NEW — driver has committed to a scheduled shipment
+  assigned
+  driver_arriving
+  cargo_picked
+  in_transit
+  arrived_at_dropoff
+  delivered
+  cancelled
+}
+
+enum PaymentMethod {
+  cash
+  mobile_money
+  bank_transfer
+  wallet
+  card
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  refunding
+  failed
+  refunded
+  partial_refund
+}
+
+enum NotificationStatus {
+  queued
+  sent
+  delivered
+  read
+  failed
+}
+
+enum DisputeStatus {
+  open
+  investigating
+  resolved
+  rejected
+}
+
+enum DocumentStatus {
+  pending
+  approved
+  rejected
+  expired
+}
+
+enum DocumentType {
+  national_id
+  driver_license
+  vehicle_registration
+  insurance
+  cargo_photo
+  other
+}
+
+enum DocumentSide {
+  front
+  back
+}
+
+enum GpsSource {
+  app_device
+  external_device
+}
+
+enum VehicleDocumentType {
+  insurance
+  ownership
+  registration
+  inspection
+}
+
+enum ScheduleType {
+  instant
+  scheduled
+}
+
+model RouteHistory {
+  id              String        @id @default(uuid()) @db.Uuid
+  driverUserId    String        @db.Uuid
+  originZone      String
+  destinationZone String
+  tripCount       Int           @default(1)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  driver          DriverProfile @relation(fields: [driverUserId], references: [userId], onDelete: Cascade)
+
+  @@unique([driverUserId, originZone, destinationZone])
+}
+
+model PreferredDriver {
+  id           String        @id @default(uuid()) @db.Uuid
+  customerId   String        @db.Uuid
+  driverUserId String        @db.Uuid
+  createdAt    DateTime      @default(now())
+  driver       DriverProfile @relation(fields: [driverUserId], references: [userId], onDelete: Cascade)
+  customer     User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, driverUserId])
+}
+
+enum WithdrawalStatus {
+  pending
+  approved
+  rejected
+  paid
+}
+
+model WithdrawalRequest {
+  id              String           @id @default(uuid()) @db.Uuid
+  driverId        String           @db.Uuid
+  amount          Float
+  status          WithdrawalStatus @default(pending)
+  bankDetails     String?
+  method          String?
+  bankName        String?
+  accountNumber   String?
+  accountHolder   String?
+  phone           String?
+  bankReference   String?
+  transactionId   String?
+  rejectionReason String?
+  processedAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  driver User @relation(fields: [driverId], references: [id])
+
+  @@index([driverId])
+}
+
+model Dispute {
+  id              String        @id @default(uuid()) @db.Uuid
+  tripId          String        @db.Uuid
+  driverId        String        @db.Uuid
+  customerId      String?       @db.Uuid
+  openedById      String?       @db.Uuid
+  openedByRole    String?
+  reason          String
+  description     String?
+  status          DisputeStatus @default(open)
+  resolutionNotes String?
+  resolvedAt      DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  trip     Trip  @relation(fields: [tripId], references: [id])
+  driver   User  @relation("DriverDisputes", fields: [driverId], references: [id])
+  customer User? @relation("CustomerDisputes", fields: [customerId], references: [id])
+  openedBy User? @relation("DisputeOpeners", fields: [openedById], references: [id])
+
+  @@index([tripId])
+  @@index([driverId])
+  @@index([openedById])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  adminUserId String   @db.Uuid
+  action      String
+  targetType  String?
+  targetId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  adminUser User @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+model SystemConfig {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  value       Json
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_configs")
+}
+
+enum PricingVersionStatus {
+  draft
+  published
+  archived
+}
+
+enum CatalogAuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  PUBLISH
+  RETIRE
+}
+
+enum RateSource {
+  SUBCATEGORY_VEHICLE
+  SUBCATEGORY_ALL
+  CATEGORY_VEHICLE
+  CATEGORY_ALL
+  MANUAL_REVIEW
+}
+
+enum MinimumVolumeEnforcement {
+  BLOCK
+  WARN
+  OFF
+}
+
+model VehicleCategory {
+  id              String   @id @default(uuid()) @db.Uuid
+  code            String   @unique
+  name            String
+  baseFare        Float
+  minimumFare     Float
+  perKmRate       Float
+  defaultWeightKg Float?
+  defaultVolumeM3 Float?
+  minimumVolumeM3 Float?
+  minimumVolumeEnforcement MinimumVolumeEnforcement @default(BLOCK)
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  vehicles        Vehicle[]
+  freightRequests FreightRequest[]
+  itemRates       ItemRate[]
+
+  @@map("vehicle_categories")
+}
+
+model Unit {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique
+  name          String
+  symbol        String
+  allowDecimals Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  materialUnits       MaterialCategoryUnit[]
+  itemRates           ItemRate[]
+  freightRequestItems FreightRequestItem[]
+
+  @@map("units")
+}
+
+model MaterialCategory {
+  id            String   @id @default(uuid()) @db.Uuid
+  parentId      String?  @db.Uuid
+  name          String
+  code          String   @unique
+  sortOrder     Int      @default(0)
+  isActive      Boolean  @default(true)
+  defaultUnitId String?  @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  parent              MaterialCategory?      @relation("MaterialTree", fields: [parentId], references: [id])
+  children            MaterialCategory[]     @relation("MaterialTree")
+  units               MaterialCategoryUnit[]
+  itemRates           ItemRate[]
+  freightRequestItems FreightRequestItem[]
+
+  @@index([parentId])
+  @@map("material_categories")
+}
+
+model MaterialCategoryUnit {
+  id                 String   @id @default(uuid()) @db.Uuid
+  materialCategoryId String   @db.Uuid
+  unitId             String   @db.Uuid
+  isDefault          Boolean  @default(false)
+  kgPerUnit          Float
+  m3PerUnit          Float
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  materialCategory MaterialCategory @relation(fields: [materialCategoryId], references: [id], onDelete: Cascade)
+  unit             Unit             @relation(fields: [unitId], references: [id])
+
+  @@unique([materialCategoryId, unitId])
+  @@index([unitId])
+  @@map("material_category_units")
+}
+
+model ItemRate {
+  id                 String    @id @default(uuid()) @db.Uuid
+  materialCategoryId String    @db.Uuid
+  unitId             String    @db.Uuid
+  vehicleCategoryId  String?   @db.Uuid
+  rate               Float
+  effectiveFrom      DateTime  @default(now())
+  effectiveTo        DateTime?
+  versionId          String?   @db.Uuid
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  materialCategory MaterialCategory @relation(fields: [materialCategoryId], references: [id], onDelete: Cascade)
+  unit             Unit             @relation(fields: [unitId], references: [id])
+  vehicleCategory  VehicleCategory? @relation(fields: [vehicleCategoryId], references: [id])
+  tiers            ItemRateTier[]
+
+  @@index([materialCategoryId, unitId, vehicleCategoryId])
+  @@index([versionId])
+  @@map("item_rates")
+}
+
+model ItemRateTier {
+  id         String @id @default(uuid()) @db.Uuid
+  itemRateId String @db.Uuid
+  minQty     Float
+  maxQty     Float?
+  rate       Float
+
+  itemRate ItemRate @relation(fields: [itemRateId], references: [id], onDelete: Cascade)
+
+  @@index([itemRateId])
+  @@map("item_rate_tiers")
+}
+
+model TripRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  value       Json
+  description String?
+  versionId   String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("trip_rules")
+}
+
+model PricingVersion {
+  id                String               @id @default(uuid()) @db.Uuid
+  version           Int                  @unique
+  status            PricingVersionStatus @default(draft)
+  notes             String?
+  publishedAt       DateTime?
+  publishedByUserId String?              @db.Uuid
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@map("pricing_versions")
+}
+
+model CatalogAudit {
+  id          String             @id @default(uuid()) @db.Uuid
+  versionId   String?            @db.Uuid
+  entity      String
+  entityId    String?
+  action      CatalogAuditAction
+  oldValue    Json?
+  newValue    Json?
+  reason      String?
+  actorUserId String?            @db.Uuid
+  createdAt   DateTime           @default(now())
+
+  @@index([entity, entityId])
+  @@map("catalog_audits")
+}
+
+model FreightRequestItem {
+  id                 String      @id @default(uuid()) @db.Uuid
+  freightRequestId   String      @db.Uuid
+  materialCategoryId String      @db.Uuid
+  unitId             String      @db.Uuid
+  quantity           Float
+  appliedRate        Float?
+  lineTotal          Float?
+  rateSource         RateSource?
+  createdAt          DateTime    @default(now())
+
+  freightRequest   FreightRequest   @relation(fields: [freightRequestId], references: [id], onDelete: Cascade)
+  materialCategory MaterialCategory @relation(fields: [materialCategoryId], references: [id])
+  unit             Unit             @relation(fields: [unitId], references: [id])
+
+  @@index([freightRequestId])
+  @@map("freight_request_items")
+}
